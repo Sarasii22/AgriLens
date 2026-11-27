@@ -6,6 +6,7 @@ venv/
 __pycache__/
 *.pyc
 .DS_Store
+data/
 
 # evaluation material and output
 test_images/*/
