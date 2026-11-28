@@ -1,12 +1,13 @@
-"""AgriLens: rice problem helper (Streamlit app) with saved scan history.
+"""AgriLens: rice problem helper (Streamlit app) with accounts and saved scan history.
 
 Run locally with:  streamlit run app.py
 """
 import hashlib
-import uuid
+import time
 
 import streamlit as st
 
+import accounts
 import history
 from engine import (
     DEFAULT_MODEL,
@@ -60,19 +61,6 @@ client = get_client(api_key)
 cards = load_cards()
 
 
-def get_user_id():
-    """A random private id kept in the page address (?uid=...). Bookmark the page to keep your history."""
-    uid = st.query_params.get("uid")
-    if uid and uid.isalnum() and 8 <= len(uid) <= 32:
-        return uid
-    uid = uuid.uuid4().hex[:16]
-    st.query_params["uid"] = uid
-    return uid
-
-
-user_id = get_user_id()
-
-
 # Caching saves free-tier quota: the same photo or the same card never calls the AI twice.
 @st.cache_data(show_spinner=False)
 def cached_diagnosis(image_bytes, model_name, _client):
@@ -100,14 +88,78 @@ def friendly_error(error):
     return f"Something went wrong: {message}"
 
 
-# ---------------------------------------------------------------- sidebar
+# ------------------------------------------------- login state + callbacks
+def current_user():
+    return st.session_state.get("user")
+
+
+def log_in(username):
+    st.session_state["user"] = username
+    st.session_state.pop("viewing", None)
+
+
+def log_out():
+    for key in ("user", "viewing", "saved_keys", "result", "confirm_delete", "confirm_account_delete"):
+        st.session_state.pop(key, None)
+
+
+def open_scan(scan_id):
+    st.session_state["viewing"] = scan_id
+
+
+def start_new_scan():
+    st.session_state.pop("viewing", None)
+
+
+def delete_history():
+    history.delete_scans(current_user())
+    st.session_state.pop("viewing", None)
+    st.session_state["confirm_delete"] = False
+
+
+def delete_account():
+    accounts.delete_account(current_user())
+    log_out()
+
+
+# ------------------------------------------------------- sidebar: top part
+def account_box():
+    st.subheader("Account")
+    user = current_user()
+    if user:
+        st.write(f"Signed in as **{user}**")
+        st.checkbox("Save my scans", value=True, key="save_history")
+        st.button("Log out", on_click=log_out)
+        return
+
+    mode = st.radio("Account action", ["Log in", "Sign up"], horizontal=True, label_visibility="collapsed")
+    with st.form("auth_form"):
+        username = st.text_input("Username")
+        password = st.text_input("Password", type="password")
+        submitted = st.form_submit_button(mode)
+    if submitted:
+        if mode == "Sign up":
+            ok, message = accounts.create_user(username, password)
+        else:
+            ok, message = accounts.verify_user(username, password)
+        if ok:
+            log_in(accounts.normalize(username))
+            st.rerun()
+        else:
+            time.sleep(1)  # slows down password guessing
+            st.error(message)
+    st.caption("No account? You can use AgriLens as a guest, but guest scans are not saved.")
+
+
 with st.sidebar:
     st.header("Settings")
     language = st.selectbox("Advice language", LANGUAGES)
-    save_history = st.checkbox("Save my scan history", value=True)
-    st.markdown("**Supported for now:** rice")
-    st.caption("Can recognise: " + ", ".join(name.replace("Rice ", "") for name in DISEASE_NAMES.values()))
-    st.caption("Other crops and unclear photos get cautious, unverified guidance.")
+    st.caption("Supported for now: rice. Unclear photos and other crops get cautious, unverified guidance.")
+    st.divider()
+    account_box()
+
+user = current_user()
+save_history = bool(user) and st.session_state.get("save_history", True)
 
 
 # ------------------------------------------------------------ result view
@@ -206,8 +258,8 @@ def show_result(diagnosis, image_bytes):
     }
 
 
-# -------------------------------------------------------------- scan tab
-def scan_tab():
+# ------------------------------------------------------------- main pages
+def scan_page():
     photo = st.file_uploader(
         "Upload or take a photo of the affected rice leaf or grain head",
         type=["jpg", "jpeg", "png", "webp"],
@@ -218,6 +270,8 @@ def scan_tab():
             "Tips for a good photo: one affected leaf or grain head, close up, in daylight, "
             "in focus, with the problem clearly visible."
         )
+        if not user:
+            st.caption("Log in from the left sidebar to save your scans and see them again later.")
         return
 
     try:
@@ -247,65 +301,86 @@ def scan_tab():
     # Save once per photo and language (reruns must not create duplicates).
     if record and save_history:
         saved_keys = st.session_state.setdefault("saved_keys", set())
-        key = f"{photo_id}|{language}"
+        key = f"{user}|{photo_id}|{language}"
         if key not in saved_keys:
             record["language"] = language
             try:
-                history.add_scan(user_id, record, image_bytes)
+                history.add_scan(user, record, image_bytes)
                 saved_keys.add(key)
             except Exception:  # noqa: BLE001
                 st.caption("Could not save this scan to your history.")
 
 
-# ----------------------------------------------------------- history tab
-def delete_history():
-    history.delete_scans(user_id)
-    st.session_state["confirm_delete"] = False
-
-
-def history_tab():
+def saved_scan_page(scan):
+    st.button("Back to new scan", on_click=start_new_scan)
+    st.subheader(scan["title"])
     st.caption(
-        "Your history is linked to this page's web address. Bookmark this page to find it "
-        "again later, and do not share the link."
+        f"{history.format_time(scan['created_at'])}  |  Language: {scan['language']}  |  "
+        f"{TIER_LABELS.get(scan['tier'], scan['tier'])}  |  Confidence: {scan['confidence']}"
     )
-    scans = history.list_scans(user_id)
-    if not scans:
-        st.info("No saved scans yet. Analyze a photo and it will appear here.")
-        return
-
-    for scan in scans:
-        heading = f"{history.format_time(scan['created_at'])}  |  {scan['title']}  |  {scan['language']}"
-        with st.expander(heading):
-            left, right = st.columns([1, 3])
-            with left:
-                if scan["thumbnail"]:
-                    st.image(scan["thumbnail"], width=120)
-            with right:
-                st.write(f"**{TIER_LABELS.get(scan['tier'], scan['tier'])}** (confidence: {scan['confidence']})")
-                st.markdown(scan["advice"])
-                if scan["source"]:
-                    st.caption(f"Source: {scan['source']}")
-
-    st.download_button(
-        "Download my history (CSV)",
-        data=history.export_csv(user_id),
-        file_name="agrilens_history.csv",
-        mime="text/csv",
-    )
-    st.checkbox("I want to delete all my saved scans", key="confirm_delete")
-    st.button(
-        "Delete my history",
-        disabled=not st.session_state.get("confirm_delete", False),
-        on_click=delete_history,
-    )
+    if scan["thumbnail"]:
+        st.image(scan["thumbnail"], width=240)
+    st.markdown(scan["advice"])
+    if scan["source"]:
+        st.caption(f"Source: {scan['source']}")
+    if scan["symptoms"]:
+        with st.expander("What the AI saw"):
+            st.write(scan["symptoms"])
+    st.info(SAFETY_NOTE)
 
 
-# -------------------------------------------------------------- main page
 st.title("🌾 AgriLens")
 st.caption("Take a photo of a rice plant problem and get practical, sourced advice in your language.")
 
-tab_scan, tab_history = st.tabs(["Scan", "History"])
-with tab_scan:
-    scan_tab()
-with tab_history:
-    history_tab()
+viewing = st.session_state.get("viewing")
+saved_scan = history.get_scan(user, viewing) if (user and viewing) else None
+if saved_scan:
+    saved_scan_page(saved_scan)
+else:
+    st.session_state.pop("viewing", None)
+    scan_page()
+
+
+# ----------------------------------------------- sidebar: past scans (last)
+# This block runs AFTER the main page so a scan saved just now already appears in the list.
+def sidebar_history():
+    st.subheader("Past scans")
+    if not user:
+        st.caption("Log in to save your scans and open them again later, even after restarting.")
+        return
+
+    st.button("New scan", on_click=start_new_scan)
+    summaries = history.list_scan_summaries(user)
+    if not summaries:
+        st.caption("No saved scans yet. Analyze a photo and it will appear here.")
+        return
+
+    with st.container(height=320):
+        for item in summaries:
+            label = f"{history.format_short(item['created_at'])} · {item['title']}"
+            st.button(label, key=f"scan_{item['id']}", on_click=open_scan, args=(item["id"],))
+
+    with st.expander("Manage my data"):
+        st.download_button(
+            "Download history (CSV)",
+            data=history.export_csv(user),
+            file_name="agrilens_history.csv",
+            mime="text/csv",
+        )
+        st.checkbox("Confirm: delete all my saved scans", key="confirm_delete")
+        st.button(
+            "Delete my scans",
+            disabled=not st.session_state.get("confirm_delete", False),
+            on_click=delete_history,
+        )
+        st.checkbox("Confirm: delete my account and scans", key="confirm_account_delete")
+        st.button(
+            "Delete my account",
+            disabled=not st.session_state.get("confirm_account_delete", False),
+            on_click=delete_account,
+        )
+
+
+with st.sidebar:
+    st.divider()
+    sidebar_history()
