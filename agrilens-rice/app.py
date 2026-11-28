@@ -23,7 +23,146 @@ from engine import (
     read_setting,
 )
 
-st.set_page_config(page_title="AgriLens", page_icon="🌾", layout="centered")
+st.set_page_config(page_title="AgriLens", page_icon="🌾", layout="wide")
+
+st.markdown(
+    """
+    <style>
+    :root {
+        --text-color: #20352a;
+        --background-color: #f7f9f5;
+        --secondary-background-color: #f0f5ef;
+        --primary-color: #236344;
+        --agri-green: #236344;
+        --agri-green-dark: #17452f;
+        --agri-green-soft: #eaf3ec;
+        --agri-gold: #d7a64b;
+        --agri-ink: #20352a;
+        --agri-muted: #63766a;
+    }
+
+    [data-testid="stAppViewContainer"] {
+        background:
+            radial-gradient(ellipse at 92% 0%, rgba(215, 166, 75, 0.10), transparent 32rem),
+            #f7f9f5;
+        color: var(--agri-ink);
+    }
+
+    [data-testid="stMainBlockContainer"] {
+        max-width: 1120px;
+        padding-top: 2.5rem;
+        padding-bottom: 4rem;
+    }
+
+    [data-testid="stSidebar"] {
+        background: #f0f5ef;
+        border-right: 1px solid #e0e9df;
+    }
+
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] label,
+    [data-testid="stRadio"] p,
+    [data-testid="stRadio"] label {
+        color: var(--agri-ink) !important;
+    }
+
+    h1, h2, h3 {
+        color: var(--agri-green-dark);
+        letter-spacing: -0.025em;
+    }
+
+    .agri-eyebrow {
+        color: var(--agri-green);
+        font-size: 0.78rem;
+        font-weight: 750;
+        letter-spacing: 0.12em;
+        margin: 0 0 0.65rem;
+        text-transform: uppercase;
+    }
+
+    .agri-lead {
+        color: var(--agri-muted);
+        font-size: 1.08rem;
+        line-height: 1.65;
+        max-width: 44rem;
+    }
+
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        background: rgba(255, 255, 255, 0.88);
+        border-color: #e0e9df;
+        border-radius: 18px;
+        box-shadow: 0 12px 32px rgba(32, 53, 42, 0.045);
+    }
+
+    [data-testid="stForm"] {
+        border: 0;
+        padding: 0;
+    }
+
+    [data-testid="stTextInput"] input {
+        background: #fff;
+        color: var(--agri-ink);
+        border-radius: 10px;
+    }
+
+    [data-testid="stTextInput"] input:focus {
+        border-color: var(--agri-green);
+        box-shadow: 0 0 0 1px var(--agri-green);
+    }
+
+    [data-baseweb="input"] > div, [data-baseweb="select"] > div {
+        background: #fff;
+        border-color: #cbd9ce;
+        border-radius: 10px;
+        color: var(--agri-ink);
+    }
+
+    [data-testid="stBaseButton-primary"] {
+        background: var(--agri-green);
+        border: 1px solid var(--agri-green);
+        border-radius: 10px;
+        font-weight: 650;
+        min-height: 2.8rem;
+    }
+
+    [data-testid="stBaseButton-primary"]:hover {
+        background: var(--agri-green-dark);
+        border-color: var(--agri-green-dark);
+    }
+
+    [data-testid="stBaseButton-secondary"] {
+        border-color: #cbd9ce;
+        border-radius: 10px;
+        color: var(--agri-green-dark);
+    }
+
+    [data-testid="stFileUploader"] section {
+        background: #fbfdfb;
+        border: 1px dashed #9bb9a2;
+        border-radius: 14px;
+    }
+
+    [data-testid="stAlert"], [data-testid="stExpander"] {
+        border-radius: 12px;
+    }
+
+    [data-testid="stCaptionContainer"] {
+        color: var(--agri-muted);
+    }
+
+    [data-testid="stCaptionContainer"] p {
+        color: var(--agri-muted) !important;
+    }
+
+    @media (max-width: 700px) {
+        [data-testid="stMainBlockContainer"] {
+            padding: 1.25rem 1rem 2.5rem;
+        }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 TIER_LABELS = {
     "verified": "Verified guidance",
@@ -39,26 +178,6 @@ def get_setting(name, default=None):
         return st.secrets[name]
     except Exception:  # noqa: BLE001
         return read_setting(name, default)
-
-
-api_key = get_setting("GEMINI_API_KEY")
-if not api_key:
-    st.error(
-        "Missing GEMINI_API_KEY. Add it to .streamlit/secrets.toml (local) "
-        "or to the app's Secrets (Streamlit Cloud)."
-    )
-    st.stop()
-
-MODEL = get_setting("GEMINI_MODEL", DEFAULT_MODEL)
-
-
-@st.cache_resource
-def get_client(key):
-    return make_client(key)
-
-
-client = get_client(api_key)
-cards = load_cards()
 
 
 # Caching saves free-tier quota: the same photo or the same card never calls the AI twice.
@@ -124,9 +243,9 @@ def delete_account():
 
 # ------------------------------------------------------- sidebar: top part
 def account_box():
-    st.subheader("Account")
     user = current_user()
     if user:
+        st.subheader("Account")
         st.write(f"Signed in as **{user}**")
         st.checkbox("Save my scans", value=True, key="save_history")
         st.button("Log out", on_click=log_out)
@@ -148,17 +267,60 @@ def account_box():
         else:
             time.sleep(1)  # slows down password guessing
             st.error(message)
-    st.caption("No account? You can use AgriLens as a guest, but guest scans are not saved.")
 
 
 with st.sidebar:
     st.header("Settings")
     language = st.selectbox("Advice language", LANGUAGES)
     st.caption("Supported for now: rice. Unclear photos and other crops get cautious, unverified guidance.")
-    st.divider()
-    account_box()
+    if current_user():
+        st.divider()
+        account_box()
 
 user = current_user()
+if not user:
+    st.markdown('<p class="agri-eyebrow">🌾 AgriLens · Rice crop support</p>', unsafe_allow_html=True)
+    auth_intro, auth_form = st.columns([1.15, 0.85], gap="large", vertical_alignment="top")
+    with auth_intro:
+        st.title("Rice crop support")
+        st.markdown(
+            '<p class="agri-lead">Get practical guidance for rice plant problems, '
+            'in English, Sinhala or Tamil.</p>',
+            unsafe_allow_html=True,
+        )
+        with st.container(border=True):
+            st.markdown("#### How AgriLens helps")
+            st.markdown(
+                "- **Share a photo** of an affected rice leaf or grain head.\n"
+                "- **Get careful guidance** based on what can be seen.\n"
+                "- **Keep your scans** together in your account."
+            )
+    with auth_form:
+        with st.container(border=True):
+            st.subheader("Welcome")
+            st.caption("Log in or create your account to continue.")
+            account_box()
+    st.stop()
+
+api_key = get_setting("GEMINI_API_KEY")
+if not api_key:
+    st.error(
+        "Missing GEMINI_API_KEY. Add it to .streamlit/secrets.toml (local) "
+        "or to the app's Secrets (Streamlit Cloud)."
+    )
+    st.stop()
+
+MODEL = get_setting("GEMINI_MODEL", DEFAULT_MODEL)
+
+
+@st.cache_resource
+def get_client(key):
+    return make_client(key)
+
+
+client = get_client(api_key)
+cards = load_cards()
+
 save_history = bool(user) and st.session_state.get("save_history", True)
 
 
@@ -260,18 +422,31 @@ def show_result(diagnosis, image_bytes):
 
 # ------------------------------------------------------------- main pages
 def scan_page():
-    photo = st.file_uploader(
-        "Upload or take a photo of the affected rice leaf or grain head",
-        type=["jpg", "jpeg", "png", "webp"],
+    st.subheader("Check a rice plant")
+    steps = st.columns(3, gap="medium")
+    step_copy = (
+        ("1 · Add a photo", "Choose a clear photo of one affected leaf or grain head."),
+        ("2 · Analyze", "AgriLens checks the visible symptoms."),
+        ("3 · Get guidance", "Read practical advice in your selected language."),
     )
+    for column, (title, description) in zip(steps, step_copy):
+        with column:
+            with st.container(border=True):
+                st.markdown(f"**{title}**")
+                st.caption(description)
+
+    with st.container(border=True):
+        st.markdown("#### Upload your photo")
+        st.caption("For best results, use a close, well-lit photo. JPG, PNG and WebP are supported.")
+        photo = st.file_uploader(
+            "Choose or take a rice leaf or grain-head photo",
+            type=["jpg", "jpeg", "png", "webp"],
+        )
 
     if not photo:
         st.info(
-            "Tips for a good photo: one affected leaf or grain head, close up, in daylight, "
-            "in focus, with the problem clearly visible."
+            "Photo tip: keep one affected part in focus, close to the camera, and out of shadow."
         )
-        if not user:
-            st.caption("Log in from the left sidebar to save your scans and see them again later.")
         return
 
     try:
@@ -329,8 +504,13 @@ def saved_scan_page(scan):
     st.info(SAFETY_NOTE)
 
 
-st.title("🌾 AgriLens")
-st.caption("Take a photo of a rice plant problem and get practical, sourced advice in your language.")
+st.markdown('<p class="agri-eyebrow">🌾 AgriLens · Rice crop support</p>', unsafe_allow_html=True)
+st.title("Understand what your rice plant needs.")
+st.markdown(
+    '<p class="agri-lead">Add a clear photo to receive practical guidance, '
+    'with results and saved scans in your selected language.</p>',
+    unsafe_allow_html=True,
+)
 
 viewing = st.session_state.get("viewing")
 saved_scan = history.get_scan(user, viewing) if (user and viewing) else None
@@ -344,7 +524,7 @@ else:
 # ----------------------------------------------- sidebar: past scans (last)
 # This block runs AFTER the main page so a scan saved just now already appears in the list.
 def sidebar_history():
-    st.subheader("Past scans")
+    st.subheader("Your scan history")
     if not user:
         st.caption("Log in to save your scans and open them again later, even after restarting.")
         return
