@@ -29,34 +29,39 @@ st.markdown(
     """
     <style>
     :root {
-        --text-color: #20352a;
-        --background-color: #f7f9f5;
-        --secondary-background-color: #f0f5ef;
-        --primary-color: #236344;
-        --agri-green: #236344;
-        --agri-green-dark: #17452f;
-        --agri-green-soft: #eaf3ec;
-        --agri-gold: #d7a64b;
-        --agri-ink: #20352a;
-        --agri-muted: #63766a;
+        --text-color: #203b31;
+        --background-color: #f5f0e4;
+        --secondary-background-color: #e8eee1;
+        --primary-color: #2f7652;
+        --agri-forest: #153d30;
+        --agri-green: #2f7652;
+        --agri-lime: #c5d978;
+        --agri-sun: #f3c45f;
+        --agri-coral: #e28d67;
+        --agri-ink: #203b31;
+        --agri-muted: #61766b;
     }
 
     [data-testid="stAppViewContainer"] {
         background:
-            radial-gradient(ellipse at 92% 0%, rgba(215, 166, 75, 0.10), transparent 32rem),
-            #f7f9f5;
+            radial-gradient(ellipse at 85% 4%, rgba(243, 196, 95, 0.20), transparent 30rem),
+            #f5f0e4;
         color: var(--agri-ink);
     }
 
     [data-testid="stMainBlockContainer"] {
-        max-width: 1120px;
-        padding-top: 2.5rem;
-        padding-bottom: 4rem;
+        max-width: 1240px;
+        padding-top: 1.5rem;
+        padding-bottom: 3rem;
+    }
+
+    [data-testid="stHeader"] {
+        background: transparent;
     }
 
     [data-testid="stSidebar"] {
-        background: #f0f5ef;
-        border-right: 1px solid #e0e9df;
+        background: #e8eee1;
+        border-right: 1px solid #d5dfd1;
     }
 
     [data-testid="stSidebar"] p,
@@ -67,31 +72,154 @@ st.markdown(
     }
 
     h1, h2, h3 {
-        color: var(--agri-green-dark);
+        color: var(--agri-forest);
         letter-spacing: -0.025em;
     }
 
-    .agri-eyebrow {
-        color: var(--agri-green);
-        font-size: 0.78rem;
+    .auth-hero {
+        position: relative;
+        overflow: hidden;
+        min-height: 470px;
+        padding: 2.4rem;
+        border-radius: 30px;
+        color: #fff9eb;
+        background: linear-gradient(145deg, #1d5b42 0%, #153d30 68%, #102f26 100%);
+        box-shadow: 0 24px 60px rgba(27, 63, 47, 0.18);
+    }
+
+    .auth-hero::before {
+        content: "";
+        position: absolute;
+        top: -110px;
+        right: -85px;
+        width: 310px;
+        height: 310px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 38% 38%, #f6d783 0 23%, #e8a05f 24% 26%, #df8d68 27% 38%, rgba(197, 217, 120, 0.22) 39% 63%, transparent 64%);
+        opacity: 0.94;
+    }
+
+    .auth-hero::after {
+        content: "";
+        position: absolute;
+        right: -40px;
+        bottom: -180px;
+        width: 440px;
+        height: 300px;
+        border: 1px solid rgba(255, 249, 235, 0.14);
+        border-radius: 50%;
+        box-shadow: 0 0 0 28px rgba(255, 249, 235, 0.035), 0 0 0 58px rgba(255, 249, 235, 0.025);
+    }
+
+    .auth-hero-content {
+        position: relative;
+        z-index: 1;
+    }
+
+    .auth-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 2.5rem;
+        color: #fff9eb;
+        font-size: 1.1rem;
         font-weight: 750;
-        letter-spacing: 0.12em;
-        margin: 0 0 0.65rem;
+        letter-spacing: 0.03em;
+    }
+
+    .auth-brand-mark {
+        display: grid;
+        width: 42px;
+        height: 42px;
+        place-items: center;
+        border-radius: 14px;
+        color: var(--agri-forest);
+        background: var(--agri-sun);
+        font-size: 1.4rem;
+    }
+
+    .auth-brand small {
+        display: block;
+        color: #c8d8c6;
+        font-size: 0.65rem;
+        font-weight: 600;
+        letter-spacing: 0.15em;
+    }
+
+    .auth-kicker {
+        margin: 0 0 0.8rem;
+        color: var(--agri-lime);
+        font-size: 0.75rem;
+        font-weight: 750;
+        letter-spacing: 0.14em;
         text-transform: uppercase;
     }
 
-    .agri-lead {
-        color: var(--agri-muted);
-        font-size: 1.08rem;
-        line-height: 1.65;
-        max-width: 44rem;
+    .auth-hero h1 {
+        margin: 0;
+        color: #fff9eb;
+        font-size: clamp(2.35rem, 4vw, 3.5rem);
+        line-height: 1.02;
+        letter-spacing: -0.045em;
+    }
+
+    .auth-hero h1 em {
+        color: var(--agri-sun);
+        font-style: normal;
+    }
+
+    .auth-copy {
+        max-width: 32rem;
+        margin: 1rem 0 1.7rem;
+        color: #d6e1d3;
+        font-size: 1rem;
+        line-height: 1.6;
+    }
+
+    .auth-benefits {
+        display: grid;
+        gap: 0.75rem;
+    }
+
+    .auth-benefit {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        color: #f5f3e7;
+        font-size: 0.92rem;
+    }
+
+    .auth-benefit span {
+        display: grid;
+        width: 31px;
+        height: 31px;
+        flex: 0 0 31px;
+        place-items: center;
+        border-radius: 10px;
+        color: var(--agri-forest);
+        background: var(--agri-lime);
+        font-size: 0.75rem;
+        font-weight: 800;
+    }
+
+    .auth-languages {
+        position: relative;
+        z-index: 1;
+        margin-top: 2rem;
+        color: #c8d8c6;
+        font-size: 0.78rem;
+        letter-spacing: 0.03em;
+    }
+
+    .auth-languages strong {
+        color: #fff9eb;
     }
 
     [data-testid="stVerticalBlockBorderWrapper"] {
-        background: rgba(255, 255, 255, 0.88);
-        border-color: #e0e9df;
-        border-radius: 18px;
-        box-shadow: 0 12px 32px rgba(32, 53, 42, 0.045);
+        border-color: #e5dfce;
+        border-radius: 24px;
+        background: #fffdf7;
+        box-shadow: 0 18px 48px rgba(55, 66, 45, 0.09);
     }
 
     [data-testid="stForm"] {
@@ -100,9 +228,15 @@ st.markdown(
     }
 
     [data-testid="stTextInput"] input {
-        background: #fff;
+        border-radius: 12px;
         color: var(--agri-ink);
-        border-radius: 10px;
+        background: #fff;
+    }
+
+    [data-testid="stWidgetLabel"] p,
+    [data-testid="stTextInput"] label,
+    [data-testid="stTextInput"] p {
+        color: var(--agri-ink) !important;
     }
 
     [data-testid="stTextInput"] input:focus {
@@ -110,53 +244,270 @@ st.markdown(
         box-shadow: 0 0 0 1px var(--agri-green);
     }
 
+    [data-testid="stTextInputRootElement"] {
+        border: 1px solid #d7dfd1 !important;
+        border-radius: 12px;
+        box-shadow: none !important;
+    }
+
+    [data-testid="stTextInputRootElement"]:focus-within {
+        border-color: var(--agri-green) !important;
+        box-shadow: 0 0 0 2px rgba(47, 118, 82, 0.14) !important;
+    }
+
     [data-baseweb="input"] > div, [data-baseweb="select"] > div {
+        border: 1px solid #d7dfd1 !important;
+        border-radius: 12px;
+        color: var(--agri-ink);
         background: #fff;
-        border-color: #cbd9ce;
+        box-shadow: none !important;
+    }
+
+    [data-testid="stRadio"] div[role="radiogroup"] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.25rem;
+        padding: 0.25rem;
+        border-radius: 13px;
+        background: #edf2e8;
+    }
+
+    [data-testid="stRadio"] div[role="radiogroup"] > label {
+        justify-content: center;
+        min-width: 0;
+        padding: 0.55rem 0.3rem;
         border-radius: 10px;
         color: var(--agri-ink);
+        white-space: nowrap;
+    }
+
+    [data-testid="stRadio"] div[role="radiogroup"] > label p {
+        font-size: 0.88rem;
+        white-space: nowrap;
+    }
+
+    [data-testid="stRadio"] div[role="radiogroup"] > label > div:first-child {
+        display: none;
+    }
+
+    [data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) {
+        color: var(--agri-forest) !important;
+        background: var(--agri-sun);
+        box-shadow: 0 3px 8px rgba(21, 61, 48, 0.16);
+    }
+
+    [data-testid="stRadio"] div[role="radiogroup"] > label:has(input:checked) p {
+        color: var(--agri-forest) !important;
+    }
+
+    [data-testid="stTextInput"] button {
+        color: var(--agri-green);
+        background: #edf2e8;
     }
 
     [data-testid="stBaseButton-primary"] {
-        background: var(--agri-green);
-        border: 1px solid var(--agri-green);
-        border-radius: 10px;
-        font-weight: 650;
         min-height: 2.8rem;
+        border: 1px solid #e8b44e !important;
+        border-radius: 12px;
+        color: var(--agri-forest) !important;
+        background: linear-gradient(100deg, #f8d77f, #f0b949) !important;
+        font-weight: 700;
+    }
+
+    [data-testid="stBaseButton-secondaryFormSubmit"] {
+        min-height: 2.8rem;
+        border: 1px solid #e8b44e !important;
+        border-radius: 12px;
+        color: var(--agri-forest) !important;
+        background: linear-gradient(100deg, #f8d77f, #f0b949) !important;
+        font-weight: 700;
+    }
+
+    [data-testid="stBaseButton-secondaryFormSubmit"]:hover {
+        border-color: #d9972f !important;
+        color: var(--agri-forest) !important;
+        background: #e9aa3d !important;
     }
 
     [data-testid="stBaseButton-primary"]:hover {
-        background: var(--agri-green-dark);
-        border-color: var(--agri-green-dark);
+        border-color: #d9972f !important;
+        background: #e9aa3d !important;
+    }
+
+    [data-testid="stFormSubmitButton"] button {
+        width: 100%;
+    }
+
+    .st-key-auth-card {
+        padding: 1.5rem;
+        border: 1px solid #e5dfce;
+        border-radius: 24px;
+        background: #fffdf7;
+        box-shadow: 0 18px 48px rgba(55, 66, 45, 0.09);
     }
 
     [data-testid="stBaseButton-secondary"] {
-        border-color: #cbd9ce;
-        border-radius: 10px;
-        color: var(--agri-green-dark);
+        border-color: #e3b75b;
+        border-radius: 12px;
+        color: #704b22;
+        background: #fff8e6;
+    }
+
+    [data-testid="stBaseButton-secondary"]:hover {
+        border-color: #d9972f;
+        color: var(--agri-forest);
+        background: #fff0cb;
     }
 
     [data-testid="stFileUploader"] section {
-        background: #fbfdfb;
-        border: 1px dashed #9bb9a2;
-        border-radius: 14px;
+        border: 1px dashed #91ae83;
+        border-radius: 18px;
+        background: #fbfdf6;
     }
 
     [data-testid="stAlert"], [data-testid="stExpander"] {
-        border-radius: 12px;
-    }
-
-    [data-testid="stCaptionContainer"] {
-        color: var(--agri-muted);
+        border-radius: 14px;
     }
 
     [data-testid="stCaptionContainer"] p {
         color: var(--agri-muted) !important;
     }
 
+    .dashboard-hero {
+        position: relative;
+        overflow: hidden;
+        margin: 0 0 1.7rem;
+        padding: 1.9rem 2.1rem;
+        border-radius: 26px;
+        color: #fff9eb;
+        background: linear-gradient(110deg, #1d5b42, #153d30 72%);
+        box-shadow: 0 16px 38px rgba(27, 63, 47, 0.15);
+    }
+
+    .dashboard-hero::after {
+        content: "🌾";
+        position: absolute;
+        right: 2.4rem;
+        bottom: -1.6rem;
+        color: var(--agri-sun);
+        font-size: 8rem;
+        opacity: 0.82;
+        transform: rotate(-12deg);
+    }
+
+    .dashboard-eyebrow {
+        margin: 0 0 0.45rem;
+        color: var(--agri-lime);
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
+
+    .dashboard-hero h1 {
+        position: relative;
+        z-index: 1;
+        margin: 0;
+        color: #fff9eb;
+        font-size: clamp(2rem, 3vw, 2.8rem);
+        letter-spacing: -0.035em;
+    }
+
+    .dashboard-hero p {
+        position: relative;
+        z-index: 1;
+        max-width: 42rem;
+        margin: 0.65rem 0 0;
+        color: #d6e1d3;
+        line-height: 1.55;
+    }
+
+    .scan-steps {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.85rem;
+        margin: 0.8rem 0 1.2rem;
+    }
+
+    .scan-step {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        min-height: 92px;
+        padding: 1rem;
+        border: 1px solid #e5dfce;
+        border-radius: 18px;
+        background: #fffdf7;
+        box-shadow: 0 8px 22px rgba(55, 66, 45, 0.045);
+    }
+
+    .scan-step-number {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+        place-items: center;
+        border-radius: 12px;
+        color: #173d30;
+        background: var(--agri-lime);
+        font-size: 0.75rem;
+        font-weight: 800;
+    }
+
+    .scan-step:nth-child(2) .scan-step-number {
+        background: var(--agri-sun);
+    }
+
+    .scan-step:nth-child(3) .scan-step-number {
+        background: #f0b395;
+    }
+
+    .scan-step strong {
+        display: block;
+        margin: 0.1rem 0 0.25rem;
+        color: var(--agri-forest);
+        font-size: 0.9rem;
+    }
+
+    .scan-step small {
+        display: block;
+        color: var(--agri-muted);
+        font-size: 0.78rem;
+        line-height: 1.4;
+    }
+
+    @media (max-width: 850px) {
+        .auth-hero {
+            min-height: auto;
+            padding: 1.7rem;
+        }
+
+        .auth-brand {
+            margin-bottom: 1.5rem;
+        }
+
+        .scan-steps {
+            grid-template-columns: 1fr;
+        }
+    }
+
     @media (max-width: 700px) {
         [data-testid="stMainBlockContainer"] {
-            padding: 1.25rem 1rem 2.5rem;
+            padding: 1rem 0.8rem 2rem;
+        }
+
+        .auth-hero {
+            padding: 1.4rem;
+            border-radius: 22px;
+        }
+
+        .dashboard-hero {
+            padding: 1.5rem;
+        }
+
+        .dashboard-hero::after {
+            right: 0.7rem;
+            font-size: 5rem;
         }
     }
     </style>
@@ -269,37 +620,49 @@ def account_box():
             st.error(message)
 
 
-with st.sidebar:
-    st.header("Settings")
-    language = st.selectbox("Advice language", LANGUAGES)
-    st.caption("Supported for now: rice. Unclear photos and other crops get cautious, unverified guidance.")
-    if current_user():
+user = current_user()
+if user:
+    with st.sidebar:
+        st.header("Field settings")
+        language = st.selectbox("Advice language", LANGUAGES)
+        st.caption("Rice support · unclear photos receive cautious, unverified guidance.")
         st.divider()
         account_box()
 
-user = current_user()
 if not user:
-    st.markdown('<p class="agri-eyebrow">🌾 AgriLens · Rice crop support</p>', unsafe_allow_html=True)
     auth_intro, auth_form = st.columns([1.15, 0.85], gap="large", vertical_alignment="top")
     with auth_intro:
-        st.title("Rice crop support")
         st.markdown(
-            '<p class="agri-lead">Get practical guidance for rice plant problems, '
-            'in English, Sinhala or Tamil.</p>',
+            """
+            <section class="auth-hero">
+              <div class="auth-hero-content">
+                <div class="auth-brand">
+                  <span class="auth-brand-mark">🌾</span>
+                  <span>AgriLens<small>FIELD GUIDE · SRI LANKA</small></span>
+                </div>
+                <p class="auth-kicker">Rice plant health, made clearer</p>
+                <h1>Grow with<br><em>confidence.</em></h1>
+                <p class="auth-copy">A photo can be the first step to understanding what is happening in your field.</p>
+                <div class="auth-benefits">
+                  <div class="auth-benefit"><span>01</span>Share a rice leaf or grain-head photo.</div>
+                  <div class="auth-benefit"><span>02</span>Get careful, practical next steps.</div>
+                  <div class="auth-benefit"><span>03</span>Keep your scans with your account.</div>
+                </div>
+                <div class="auth-languages">Advice in <strong>English · Sinhala · Tamil</strong></div>
+              </div>
+            </section>
+            """,
             unsafe_allow_html=True,
         )
-        with st.container(border=True):
-            st.markdown("#### How AgriLens helps")
-            st.markdown(
-                "- **Share a photo** of an affected rice leaf or grain head.\n"
-                "- **Get careful guidance** based on what can be seen.\n"
-                "- **Keep your scans** together in your account."
-            )
     with auth_form:
-        with st.container(border=True):
-            st.subheader("Welcome")
-            st.caption("Log in or create your account to continue.")
+        with st.container(key="auth-card"):
+            st.subheader("Your field guide")
+            st.caption("Log in or create an account to get started.")
             account_box()
+    st.markdown(
+        '<style>[data-testid="stSidebar"]{display:none!important;}</style>',
+        unsafe_allow_html=True,
+    )
     st.stop()
 
 api_key = get_setting("GEMINI_API_KEY")
@@ -422,22 +785,20 @@ def show_result(diagnosis, image_bytes):
 
 # ------------------------------------------------------------- main pages
 def scan_page():
-    st.subheader("Check a rice plant")
-    steps = st.columns(3, gap="medium")
-    step_copy = (
-        ("1 · Add a photo", "Choose a clear photo of one affected leaf or grain head."),
-        ("2 · Analyze", "AgriLens checks the visible symptoms."),
-        ("3 · Get guidance", "Read practical advice in your selected language."),
+    st.markdown(
+        """
+        <div class="scan-steps">
+          <div class="scan-step"><span class="scan-step-number">01</span><div><strong>Add a photo</strong><small>One affected leaf or grain head.</small></div></div>
+          <div class="scan-step"><span class="scan-step-number">02</span><div><strong>Let AgriLens look</strong><small>We check what is visible.</small></div></div>
+          <div class="scan-step"><span class="scan-step-number">03</span><div><strong>Explore next steps</strong><small>Get guidance in your language.</small></div></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
-    for column, (title, description) in zip(steps, step_copy):
-        with column:
-            with st.container(border=True):
-                st.markdown(f"**{title}**")
-                st.caption(description)
 
     with st.container(border=True):
-        st.markdown("#### Upload your photo")
-        st.caption("For best results, use a close, well-lit photo. JPG, PNG and WebP are supported.")
+        st.markdown("#### Bring your plant into focus")
+        st.caption("Choose a close, well-lit photo. JPG, PNG and WebP are supported.")
         photo = st.file_uploader(
             "Choose or take a rice leaf or grain-head photo",
             type=["jpg", "jpeg", "png", "webp"],
@@ -504,11 +865,14 @@ def saved_scan_page(scan):
     st.info(SAFETY_NOTE)
 
 
-st.markdown('<p class="agri-eyebrow">🌾 AgriLens · Rice crop support</p>', unsafe_allow_html=True)
-st.title("Understand what your rice plant needs.")
 st.markdown(
-    '<p class="agri-lead">Add a clear photo to receive practical guidance, '
-    'with results and saved scans in your selected language.</p>',
+    """
+    <section class="dashboard-hero">
+      <p class="dashboard-eyebrow">AgriLens · Field desk</p>
+      <h1>A clearer view of your rice crop.</h1>
+      <p>Upload a photo, explore careful guidance, and keep your field notes close by.</p>
+    </section>
+    """,
     unsafe_allow_html=True,
 )
 
