@@ -24,7 +24,7 @@ BASE_DIR = Path(__file__).parent
 CARDS_DIR = BASE_DIR / "cards"
 
 # Check which models your free key can use (run check_setup.py) and change if needed.
-DEFAULT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_MODEL = "gemini-3.8-flash"
 
 LANGUAGES = ["English", "Sinhala", "Tamil"]
 
@@ -64,7 +64,8 @@ def read_setting(name, default=None):
 
 
 def make_client(api_key):
-    return genai.Client(api_key=api_key)
+    # 60 second limit so a stuck request shows an error instead of waiting forever
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=60000))
 
 
 # ------------------------------------------------------------------ images
@@ -116,25 +117,48 @@ def _generate_text(client, model, system_prompt, contents, temperature=0.3):
 
 
 # --------------------------------------------------------------- diagnosis
+PART_VALUES = {"leaf", "leaf_sheath_or_stem", "grain_head", "whole_plant_or_field", "other"}
+
+# A label is only believable if the right plant part is in the photo.
+# Neck blast, for example, can only be seen on a grain head, never on leaves alone.
+ALLOWED_PARTS = {
+    "leaf_blast": {"leaf", "whole_plant_or_field"},
+    "neck_blast": {"grain_head"},
+    "narrow_brown_spot": {"leaf", "leaf_sheath_or_stem", "whole_plant_or_field"},
+    "hispa": {"leaf", "whole_plant_or_field"},
+}
+
+
 class Diagnosis(BaseModel):
+    # The order matters: the AI fills these in order, so it looks first, then decides.
     is_rice_plant: bool = Field(
         description="True only if the photo clearly shows a rice plant (leaf, stem or grain head)."
     )
     photo_quality: str = Field(description="Either 'good' or 'poor'.")
+    plant_part: str = Field(
+        description="Main part shown: leaf, leaf_sheath_or_stem, grain_head, whole_plant_or_field, or other."
+    )
+    visible_symptoms: str = Field(description="One or two plain sentences describing what is visible.")
     disease: str = Field(
         description="One of: leaf_blast, neck_blast, brown_spot, narrow_brown_spot, hispa, healthy, unsure."
     )
     confidence: str = Field(description="One of: low, medium, high.")
-    visible_symptoms: str = Field(description="One or two plain sentences describing what is visible.")
     reasoning: str = Field(description="One sentence explaining the choice.")
 
 
 DIAGNOSE_PROMPT = """You are a rice plant problem identification assistant for a farmer-support app in Sri Lanka.
-You receive ONE photo. Decide what it shows, using ONLY the labels below.
+You receive ONE photo. Work in this order: (1) which plant part is shown, (2) what you can actually see, (3) the label.
+
+plant_part must be one of:
+- leaf: leaf blades are the main thing in the photo
+- leaf_sheath_or_stem: the stem or the leaf sheath is the main thing
+- grain_head: the grain head (panicle) is visible, with the neck just below it
+- whole_plant_or_field: a wide view of a whole plant or a field
+- other: anything else
 
 Labels for "disease":
-- leaf_blast: spindle-shaped leaf spots (wide in the middle, pointed ends) with brown or reddish-brown edges and grey or ash-coloured centres.
-- neck_blast: the neck just below the grain head (panicle) is brown or black; the grain head may bend, break or look bleached with empty grains.
+- leaf_blast: spots on the LEAF BLADES that are spindle-shaped (wide in the middle, pointed ends) with brown or reddish-brown edges and grey or ash-coloured centres.
+- neck_blast: ONLY when a grain head (panicle) is visible AND the neck just below it is brown or black; the grain head may bend, break or look bleached with empty grains. NEVER choose neck_blast for a photo that shows only leaves, even if the leaves are brown or dry.
 - brown_spot: small dark brown spots up to large oval or round spots with a dark brown edge and a lighter reddish-brown or grey centre; may also darken the grains.
 - narrow_brown_spot: short, narrow, straight brown lines running parallel to the leaf veins.
 - hispa: insect damage; white or silvery parallel streaks or scraped patches on the leaf surface, sometimes pale blisters, sometimes small spiny dark beetles.
@@ -144,6 +168,7 @@ Labels for "disease":
 Rules:
 - Set is_rice_plant to false if the photo does not clearly show a rice plant.
 - Set photo_quality to "poor" if the photo is too blurry, too dark, too far away, or the affected part is not visible. Otherwise "good".
+- A leaf that is only brown, dry or dead, with no clear spots or lines, is NOT enough for any disease: choose "unsure".
 - Never guess. If you are not sure, choose "unsure" with confidence "low".
 - Use confidence "high" only when the typical symptoms are clearly visible.
 - visible_symptoms: describe only what you can actually see.
@@ -178,13 +203,30 @@ def _clean_diagnosis(data):
     if isinstance(is_rice, str):
         is_rice = is_rice.strip().lower() == "true"
 
+    part = str(data.get("plant_part", "")).strip().lower().replace(" ", "_")
+    if part not in PART_VALUES:
+        part = "unknown"
+
+    reasoning = str(data.get("reasoning", "")).strip()
+
+    # Consistency check: a label that does not fit the plant part shown is not trusted.
+    allowed = ALLOWED_PARTS.get(disease)
+    if allowed is not None and part != "unknown" and part not in allowed:
+        reasoning = (
+            f"{reasoning} [Adjusted by AgriLens: '{disease}' does not match the plant part "
+            f"shown ('{part}'), so the answer was changed to 'unsure'.]"
+        ).strip()
+        disease = "unsure"
+        confidence = "low"
+
     return {
         "is_rice_plant": bool(is_rice),
         "photo_quality": quality,
+        "plant_part": part,
         "disease": disease,
         "confidence": confidence,
         "visible_symptoms": str(data.get("visible_symptoms", "")).strip(),
-        "reasoning": str(data.get("reasoning", "")).strip(),
+        "reasoning": reasoning,
     }
 
 

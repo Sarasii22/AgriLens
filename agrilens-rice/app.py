@@ -690,10 +690,10 @@ save_history = bool(user) and st.session_state.get("save_history", True)
 # ------------------------------------------------------------ result view
 def show_details(diagnosis):
     with st.expander("What the AI saw"):
+        st.write(f"**Plant part:** {diagnosis.get('plant_part', 'n/a')}")
         st.write(f"**Seen:** {diagnosis['visible_symptoms'] or 'n/a'}")
         st.write(f"**Why:** {diagnosis['reasoning'] or 'n/a'}")
         st.write(f"**Confidence:** {diagnosis['confidence']}  |  **Photo quality:** {diagnosis['photo_quality']}")
-
 
 def show_source(card):
     if card.source_url:
