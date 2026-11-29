@@ -73,6 +73,12 @@ st.markdown(
         color: var(--agri-ink) !important;
     }
 
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 {
+        color: var(--agri-forest) !important;
+    }
+
     h1, h2, h3 {
         color: var(--agri-forest);
         letter-spacing: -0.025em;
@@ -367,6 +373,22 @@ st.markdown(
         background: #fbfdf6;
     }
 
+    [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] span {
+        color: var(--agri-forest) !important;
+    }
+
+    [data-testid="stFileUploader"] [aria-label="Add files"] {
+        color: var(--agri-forest) !important;
+    }
+
+    [data-testid="stFileUploader"] [aria-label="Add files"] span,
+    [data-testid="stFileUploader"] [aria-label="Add files"] svg,
+    [data-testid="stFileUploader"] [aria-label="Add files"] svg path {
+        color: var(--agri-forest) !important;
+        fill: var(--agri-forest) !important;
+        stroke: var(--agri-forest) !important;
+    }
+
     [data-testid="stAlert"], [data-testid="stExpander"] {
         border-radius: 14px;
     }
@@ -638,7 +660,6 @@ if user:
         language = st.selectbox("Advice language", LANGUAGES)
         st.caption("Rice support · unclear photos receive cautious, unverified guidance.")
         st.divider()
-        account_box()
 
 if not user:
     auth_intro, auth_form = st.columns([1.15, 0.85], gap="large", vertical_alignment="top")
@@ -968,3 +989,6 @@ def sidebar_history():
 with st.sidebar:
     st.divider()
     sidebar_history()
+    if user:
+        st.divider()
+        account_box()
