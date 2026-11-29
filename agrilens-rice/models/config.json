@@ -1,0 +1,40 @@
+{
+  "classes": [
+    "brown_spot",
+    "healthy",
+    "hispa",
+    "leaf_blast",
+    "neck_blast"
+  ],
+  "image_size": 320,
+  "resize_short": 366,
+  "mean": [
+    0.48500001430511475,
+    0.4560000002384186,
+    0.4059999883174896
+  ],
+  "std": [
+    0.2290000021457672,
+    0.2240000069141388,
+    0.22499999403953552
+  ],
+  "confidence_threshold": 0.8,
+  "architecture": "efficientnet_b0",
+  "onnx_input": "image",
+  "onnx_output": "logits (apply softmax)",
+  "created": "2026-11-28",
+  "photos_per_class": {
+    "brown_spot": 614,
+    "healthy": 934,
+    "hispa": 471,
+    "leaf_blast": 792,
+    "neck_blast": 800
+  },
+  "metrics": {
+    "test_accuracy": 0.869,
+    "test_macro_f1": 0.8663,
+    "test_accuracy_grayscale": 0.8358,
+    "background_only_accuracy": 0.628,
+    "real_photo_accuracy": null
+  }
+}
