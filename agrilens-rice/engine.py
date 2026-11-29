@@ -333,16 +333,133 @@ Rules:
 """
 
 
+# --------------------------------------------- friendly, easy-to-scan advice
+# The AI returns short POINTS (not paragraphs). The layout is built here in Python, so it always looks the same.
+class AdviceCard(BaseModel):
+    summary: str = Field(description="ONE short sentence (under 20 words) saying what this is.")
+    signs: list[str] = Field(description="2 to 4 short points (under 12 words each).")
+    actions: list[str] = Field(description="3 to 4 short steps the farmer can do now, most important first.")
+    avoid: list[str] = Field(description="0 to 2 short things NOT to do.")
+    get_help: list[str] = Field(description="1 to 2 short points on when and whom to ask for help.")
+
+
+ADVICE_HEADINGS = {
+    "English": {
+        "signs": "🔎 Signs to look for", "seen": "👀 What the photo shows", "actions": "✅ What you can do now",
+        "avoid": "⚠️ Please avoid", "help": "📞 When to ask for help",
+    },
+    "Sinhala": {
+        "signs": "🔎 හඳුනාගන්නා ලක්ෂණ", "seen": "👀 ඡායාරූපයේ පෙනෙන දේ", "actions": "✅ දැන් කළ හැකි දේ",
+        "avoid": "⚠️ වළක්වා ගන්න", "help": "📞 උපදෙස් ගත යුත්තේ කවදාද",
+    },
+    "Tamil": {
+        "signs": "🔎 கவனிக்க வேண்டிய அறிகுறிகள்", "seen": "👀 புகைப்படத்தில் தெரிவது", "actions": "✅ இப்போது செய்யக்கூடியவை",
+        "avoid": "⚠️ தவிர்க்கவும்", "help": "📞 எப்போது உதவி கேட்க வேண்டும்",
+    },
+}
+
+CARD_POINTS_PROMPT = """You are AgriLens, helping a small-scale rice farmer in Sri Lanka.
+Explain "{disease_name}" using ONLY the reference card below.
+
+Write SHORT, EASY-TO-SCAN POINTS. Do NOT write paragraphs.
+- summary: ONE short sentence (under 20 words) saying what this is.
+- signs: 2 to 4 points on how to recognise it in the field. (If the plant is healthy: how a healthy plant looks.)
+- actions: 3 to 4 simple steps the farmer can do now, most important first. Start each step with a verb.
+- avoid: 0 to 2 things NOT to do. Leave it empty if the card gives nothing to avoid.
+- get_help: 1 to 2 points on when and whom to ask for help.
+- Every point must be under 12 words, in plain everyday words. No jargon and no long sentences.
+- Use only facts that are in the card. Never add facts.
+- Never name pesticides, brands or doses. If chemical control matters, say to ask the nearest Department of Agriculture or agrarian services officer.
+- Write EVERYTHING in {language}.
+
+REFERENCE CARD:
+{card_body}
+"""
+
+GENERAL_POINTS_PROMPT = """You are AgriLens, helping a small-scale rice farmer in Sri Lanka.
+The photo may show a rice plant problem, but the app could not identify it with confidence.
+Give cautious, general guidance as SHORT, EASY-TO-SCAN POINTS. Do NOT write paragraphs.
+- summary: ONE short sentence saying that you are NOT sure what the problem is.
+- signs: 1 to 3 points on what you can actually see in the photo.
+- actions: 3 to 4 safe, general steps (for example: take a closer photo of one affected leaf in daylight; check nearby plants; keep weeds down).
+- avoid: 1 to 2 points (for example: do not spray or buy chemicals before an officer has seen the plant).
+- get_help: 1 to 2 points telling the farmer to show the plant to the nearest Department of Agriculture or agrarian services officer.
+- Every point must be under 12 words, in plain everyday words.
+- Do not state any disease as certain. Never name pesticides, brands or doses.
+- Write EVERYTHING in {language}.
+"""
+
+_BULLET_START = re.compile(r"^\s*(?:[-\u2022*]|\d+[.)])\s+")
+
+
+def _clean_points(items, limit):
+    points = []
+    for item in items or []:
+        text = _BULLET_START.sub("", str(item)).strip()
+        if text:
+            points.append(text)
+    return points[:limit]
+
+
+def format_advice(data, language, general=False):
+    """Turns the AI's points into a clean Markdown layout. Raises ValueError if there is nothing usable."""
+    headings = ADVICE_HEADINGS.get(language, ADVICE_HEADINGS["English"])
+    summary = " ".join(str(data.get("summary", "")).split())
+    signs = _clean_points(data.get("signs"), 4)
+    actions = _clean_points(data.get("actions"), 4)
+    avoid = _clean_points(data.get("avoid"), 2)
+    get_help = _clean_points(data.get("get_help"), 2)
+    if not summary and not signs and not actions:
+        raise ValueError("The AI returned no usable advice.")
+
+    parts = []
+    if summary:
+        parts.append(f"**{summary}**")
+    if signs:
+        parts.append(f"**{headings['seen' if general else 'signs']}**\n\n" + "\n".join(f"- {point}" for point in signs))
+    if actions:
+        parts.append(f"**{headings['actions']}**\n\n" + "\n".join(f"{i}. {point}" for i, point in enumerate(actions, 1)))
+    if avoid:
+        parts.append(f"**{headings['avoid']}**\n\n" + "\n".join(f"- {point}" for point in avoid))
+    if get_help:
+        parts.append(f"**{headings['help']}**\n\n" + "\n".join(f"- {point}" for point in get_help))
+    return "\n\n".join(parts)
+
+
+def _generate_points(client, model, system_prompt, contents):
+    def call():
+        return client.models.generate_content(
+            model=model,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=0.2,
+                response_mime_type="application/json",
+                response_schema=AdviceCard,
+            ),
+        )
+
+    return _extract_json(_with_retry(call))
+
+
 def advice_from_card(client, model, disease_name, card_body, language):
-    """Step 3 of the pipeline: write advice grounded in the card (this is the 'RAG' step)."""
-    system_prompt = CARD_ADVICE_PROMPT.format(
-        disease_name=disease_name, language=language, card_body=card_body
-    )
-    return _generate_text(client, model, system_prompt, "Write the advice now.", temperature=0.2)
+    """Step 3 of the pipeline: advice grounded in the card, shown as short, scannable points."""
+    try:
+        system_prompt = CARD_POINTS_PROMPT.format(disease_name=disease_name, language=language, card_body=card_body)
+        data = _generate_points(client, model, system_prompt, "Write the advice now.")
+        return format_advice(data, language)
+    except (ValueError, KeyError, TypeError):
+        # The AI did not return usable points (API errors are NOT caught here). Fall back to plain text.
+        system_prompt = CARD_ADVICE_PROMPT.format(disease_name=disease_name, language=language, card_body=card_body)
+        return _generate_text(client, model, system_prompt, "Write the advice now.", temperature=0.2)
 
 
 def general_advice(client, model, image_bytes, mime_type, language):
     """Fallback when the app is not sure. Always shown as unverified."""
     image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
-    system_prompt = GENERAL_ADVICE_PROMPT.format(language=language)
-    return _generate_text(client, model, system_prompt, [image_part, "Please help."], temperature=0.3)
+    try:
+        data = _generate_points(client, model, GENERAL_POINTS_PROMPT.format(language=language), [image_part, "Please help."])
+        return format_advice(data, language, general=True)
+    except (ValueError, KeyError, TypeError):
+        system_prompt = GENERAL_ADVICE_PROMPT.format(language=language)
+        return _generate_text(client, model, system_prompt, [image_part, "Please help."], temperature=0.3)
