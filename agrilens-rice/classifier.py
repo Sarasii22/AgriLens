@@ -31,6 +31,11 @@ class RiceClassifier:
         self.mean = np.array(config["mean"], dtype=np.float32)
         self.std = np.array(config["std"], dtype=np.float32)
         self.threshold = float(config["confidence_threshold"])
+        # Optional settings (add them to config.json to change them):
+        #   trust_without_check : from this confidence the model's answer is accepted WITHOUT asking Gemini (default 0.90)
+        #   use_gemini_fallback : when the model is not sure, let Gemini try to identify the problem (default true)
+        self.trust_without_check = max(float(config.get("trust_without_check", 0.90)), self.threshold)
+        self.use_gemini_fallback = bool(config.get("use_gemini_fallback", True))
         self.metrics = config.get("metrics", {})
 
         self.session = ort.InferenceSession(str(model_dir / MODEL_FILE), providers=["CPUExecutionProvider"])

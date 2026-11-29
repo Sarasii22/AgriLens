@@ -9,6 +9,7 @@ import streamlit as st
 
 import accounts
 import history
+from classifier import try_load_classifier
 from engine import (
     DEFAULT_MODEL,
     DISEASE_NAMES,
@@ -22,6 +23,7 @@ from engine import (
     prepare_image,
     read_setting,
 )
+from pipeline import combine
 
 st.set_page_config(page_title="AgriLens", page_icon="🌾", layout="wide")
 
@@ -69,6 +71,12 @@ st.markdown(
     [data-testid="stRadio"] p,
     [data-testid="stRadio"] label {
         color: var(--agri-ink) !important;
+    }
+
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 {
+        color: var(--agri-forest) !important;
     }
 
     h1, h2, h3 {
@@ -365,6 +373,22 @@ st.markdown(
         background: #fbfdf6;
     }
 
+    [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] span {
+        color: var(--agri-forest) !important;
+    }
+
+    [data-testid="stFileUploader"] [aria-label="Add files"] {
+        color: var(--agri-forest) !important;
+    }
+
+    [data-testid="stFileUploader"] [aria-label="Add files"] span,
+    [data-testid="stFileUploader"] [aria-label="Add files"] svg,
+    [data-testid="stFileUploader"] [aria-label="Add files"] svg path {
+        color: var(--agri-forest) !important;
+        fill: var(--agri-forest) !important;
+        stroke: var(--agri-forest) !important;
+    }
+
     [data-testid="stAlert"], [data-testid="stExpander"] {
         border-radius: 14px;
     }
@@ -534,7 +558,16 @@ def get_setting(name, default=None):
 # Caching saves free-tier quota: the same photo or the same card never calls the AI twice.
 @st.cache_data(show_spinner=False)
 def cached_diagnosis(image_bytes, model_name, _client):
-    return diagnose(_client, model_name, image_bytes, "image/jpeg")
+    gemini_result = diagnose(_client, model_name, image_bytes, "image/jpeg")
+    model_result = None
+    photo_ok = gemini_result["is_rice_plant"] and gemini_result["photo_quality"] != "poor"
+    if classifier is not None and photo_ok:      # the trained model only sees photos that passed the checks
+        try:
+            model_result = classifier.predict(image_bytes)
+        except Exception:  # noqa: BLE001
+            model_result = None
+    threshold = classifier.threshold if classifier is not None else 1.0
+    return combine(gemini_result, model_result, threshold)
 
 
 @st.cache_data(show_spinner=False)
@@ -627,7 +660,6 @@ if user:
         language = st.selectbox("Advice language", LANGUAGES)
         st.caption("Rice support · unclear photos receive cautious, unverified guidance.")
         st.divider()
-        account_box()
 
 if not user:
     auth_intro, auth_form = st.columns([1.15, 0.85], gap="large", vertical_alignment="top")
@@ -684,6 +716,16 @@ def get_client(key):
 client = get_client(api_key)
 cards = load_cards()
 
+
+@st.cache_resource
+def get_classifier():
+    return try_load_classifier()
+
+
+classifier, classifier_note = get_classifier()
+if classifier is None:
+    st.sidebar.warning("Trained model not loaded, so AgriLens is using AI vision only. " + classifier_note)
+
 save_history = bool(user) and st.session_state.get("save_history", True)
 
 
@@ -694,6 +736,14 @@ def show_details(diagnosis):
         st.write(f"**Seen:** {diagnosis['visible_symptoms'] or 'n/a'}")
         st.write(f"**Why:** {diagnosis['reasoning'] or 'n/a'}")
         st.write(f"**Confidence:** {diagnosis['confidence']}  |  **Photo quality:** {diagnosis['photo_quality']}")
+        if diagnosis.get("model_used"):
+            guesses = ", ".join(f"{DISEASE_NAMES.get(name, name)} {p:.0%}" for name, p in diagnosis["model_ranking"])
+            st.write(f"**Trained model's top guesses:** {guesses}")
+            st.write(
+                f"**AI vision second opinion:** {DISEASE_NAMES.get(diagnosis['gemini_label'], diagnosis['gemini_label'])} "
+                f"({diagnosis['agreement']} with the model)"
+            )
+
 
 def show_source(card):
     if card.source_url:
@@ -728,7 +778,13 @@ def show_result(diagnosis, image_bytes):
 
     # Case 3: not confident, so give cautious general guidance
     if label == "unsure" or confidence == "low" or card is None:
-        if label in DISEASE_NAMES:
+        candidates = diagnosis.get("candidates") or []
+        if candidates:
+            st.write(
+                "Possible matches: "
+                + ", ".join(f"**{DISEASE_NAMES.get(name, name)}** ({p:.0%})" for name, p in candidates)
+            )
+        elif label in DISEASE_NAMES:
             st.write(f"Possible match (low confidence): **{DISEASE_NAMES[label]}**")
         st.warning(
             "AgriLens is not sure about this photo. The guidance below is general and "
@@ -756,6 +812,11 @@ def show_result(diagnosis, image_bytes):
 
     # Case 4: confident match with a card
     st.subheader(card.name)
+    if diagnosis.get("decision") == "model":
+        st.caption(
+            f"Identified by the AgriLens trained model ({diagnosis['model_confidence']:.0%} sure), "
+            "with an AI vision second opinion."
+        )
     if card.verified:
         st.success("Verified guidance, written from the source listed below.")
     else:
@@ -928,3 +989,6 @@ def sidebar_history():
 with st.sidebar:
     st.divider()
     sidebar_history()
+    if user:
+        st.divider()
+        account_box()

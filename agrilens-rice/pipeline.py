@@ -1,4 +1,4 @@
-"""Combines the two "experts" into one decision.
+"""Combines the two "experts" into one decision. THE TRAINED MODEL COMES FIRST (see analyze below).
 
   Gemini (AI vision) is the GATEKEEPER: is this a rice plant? is the photo usable? which plant part is shown?
   The trained classifier is the DIAGNOSER: which of the 5 classes is it, and how sure is it?
@@ -63,4 +63,78 @@ def combine(gemini, model, threshold):
         out["confidence"] = "low"
         out["decision"] = "unsure"
         out["candidates"] = [(name, float(p)) for name, p in model["ranking"][:2] if p >= MIN_CANDIDATE]
+    return out
+
+
+def analyze(model, ask_gemini, threshold, trust_without_check=HIGH_CONFIDENCE, use_gemini_fallback=True):
+    """MODEL FIRST. The trained model decides; Gemini (AI vision) is only asked when it is needed.
+
+    model        : result of RiceClassifier.predict, or None if the model is not available
+    ask_gemini   : a function that returns Gemini's diagnosis. It is called at most ONCE, and only when needed.
+    threshold    : the model answers by itself from this confidence on
+    trust_without_check : from this confidence the answer is accepted without asking Gemini anything
+
+      model sure (>= trust_without_check) -> accepted at once, Gemini is not called (fast, saves free quota)
+      model fairly sure (>= threshold)    -> accepted; Gemini only checks "is this a usable rice photo?"
+                                             and can NEVER change the model's diagnosis
+      model not sure                      -> Gemini is asked; if it is confident its answer is used (clearly labelled),
+                                             otherwise the app says "unsure" and shows the model's possible matches
+    """
+    out = {
+        "is_rice_plant": True, "photo_quality": "good", "plant_part": "unknown", "disease": "unsure",
+        "confidence": "low", "visible_symptoms": "", "reasoning": "", "model_used": False,
+        "gemini_called": False, "decision": "gemini_only", "candidates": [], "note": "",
+    }
+
+    # No trained model available: behave like the Gemini-only version.
+    if model is None:
+        g = ask_gemini()
+        out.update(g)
+        out["gemini_called"] = True
+        out["gemini_label"] = g["disease"]
+        return out
+
+    label, conf = model["top"], model["confidence"]
+    ranking = [(name, float(p)) for name, p in model["ranking"]]
+    out.update(model_used=True, model_label=label, model_confidence=conf, model_ranking=ranking[:3])
+    out["reasoning"] = f"Trained model: {label} ({conf:.0%})."
+    accepted_confidence = "high" if conf >= max(threshold, HIGH_CONFIDENCE) else "medium"
+
+    def add_gemini(g):
+        out.update(is_rice_plant=g["is_rice_plant"], photo_quality=g["photo_quality"],
+                   plant_part=g.get("plant_part", "unknown"), visible_symptoms=g["visible_symptoms"])
+        out["gemini_called"] = True
+        out["gemini_label"] = g["disease"]
+        out["agreement"] = "agrees" if g["disease"] == label else "disagrees"
+        out["reasoning"] = f"{out['reasoning']} AI vision: {g['disease']} ({g['confidence']}). {g['reasoning']}".strip()
+
+    # 1) The model is sure: accept it, no Gemini call at all.
+    if conf >= threshold and conf >= trust_without_check:
+        out.update(disease=label, confidence=accepted_confidence, decision="model",
+                   note=f"Identified by the AgriLens trained model ({conf:.0%} sure).")
+        return out
+
+    g = ask_gemini()
+    add_gemini(g)
+
+    # Gemini may stop a photo that is not rice or not usable. That is a photo check, not a diagnosis.
+    if not g["is_rice_plant"] or g["photo_quality"] == "poor":
+        out["decision"] = "stopped"
+        return out
+
+    # 2) The model is fairly sure: its diagnosis stands, whatever Gemini thinks.
+    if conf >= threshold:
+        out.update(disease=label, confidence=accepted_confidence, decision="model_checked",
+                   note=f"Identified by the AgriLens trained model ({conf:.0%} sure). AI vision confirmed this is a usable rice photo.")
+        return out
+
+    # 3) The model is not sure: Gemini is the second choice, clearly labelled.
+    if use_gemini_fallback and g["disease"] != "unsure" and g["confidence"] in ("medium", "high"):
+        out.update(disease=g["disease"], confidence=g["confidence"], decision="gemini_fallback",
+                   note="The trained model was not sure, so AI vision identified this instead. "
+                        "AI vision is less tested than the trained model, so please be extra careful.")
+        return out
+
+    out["decision"] = "unsure"
+    out["candidates"] = [(name, p) for name, p in ranking[:2] if p >= MIN_CANDIDATE]
     return out

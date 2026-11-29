@@ -23,7 +23,7 @@ from engine import (
     prepare_image,
     read_setting,
 )
-from pipeline import combine
+from pipeline import analyze
 
 st.set_page_config(page_title="AgriLens", page_icon="🌾", layout="wide")
 
@@ -558,16 +558,19 @@ def get_setting(name, default=None):
 # Caching saves free-tier quota: the same photo or the same card never calls the AI twice.
 @st.cache_data(show_spinner=False)
 def cached_diagnosis(image_bytes, model_name, _client):
-    gemini_result = diagnose(_client, model_name, image_bytes, "image/jpeg")
     model_result = None
-    photo_ok = gemini_result["is_rice_plant"] and gemini_result["photo_quality"] != "poor"
-    if classifier is not None and photo_ok:      # the trained model only sees photos that passed the checks
+    if classifier is not None:
         try:
             model_result = classifier.predict(image_bytes)
         except Exception:  # noqa: BLE001
             model_result = None
-    threshold = classifier.threshold if classifier is not None else 1.0
-    return combine(gemini_result, model_result, threshold)
+    return analyze(
+        model_result,
+        lambda: diagnose(_client, model_name, image_bytes, "image/jpeg"),     # AI vision is only asked when needed
+        threshold=classifier.threshold if classifier is not None else 1.0,
+        trust_without_check=getattr(classifier, "trust_without_check", 0.90),
+        use_gemini_fallback=getattr(classifier, "use_gemini_fallback", True),
+    )
 
 
 @st.cache_data(show_spinner=False)
@@ -732,17 +735,22 @@ save_history = bool(user) and st.session_state.get("save_history", True)
 # ------------------------------------------------------------ result view
 def show_details(diagnosis):
     with st.expander("What the AI saw"):
-        st.write(f"**Plant part:** {diagnosis.get('plant_part', 'n/a')}")
-        st.write(f"**Seen:** {diagnosis['visible_symptoms'] or 'n/a'}")
-        st.write(f"**Why:** {diagnosis['reasoning'] or 'n/a'}")
-        st.write(f"**Confidence:** {diagnosis['confidence']}  |  **Photo quality:** {diagnosis['photo_quality']}")
         if diagnosis.get("model_used"):
             guesses = ", ".join(f"{DISEASE_NAMES.get(name, name)} {p:.0%}" for name, p in diagnosis["model_ranking"])
             st.write(f"**Trained model's top guesses:** {guesses}")
-            st.write(
-                f"**AI vision second opinion:** {DISEASE_NAMES.get(diagnosis['gemini_label'], diagnosis['gemini_label'])} "
-                f"({diagnosis['agreement']} with the model)"
-            )
+        if diagnosis.get("gemini_called"):
+            st.write(f"**Plant part:** {diagnosis.get('plant_part', 'n/a')}")
+            st.write(f"**Seen:** {diagnosis['visible_symptoms'] or 'n/a'}")
+            st.write(f"**Why:** {diagnosis['reasoning'] or 'n/a'}")
+            st.write(f"**Confidence:** {diagnosis['confidence']}  |  **Photo quality:** {diagnosis['photo_quality']}")
+            if diagnosis.get("model_used"):
+                st.write(
+                    f"**AI vision opinion:** {DISEASE_NAMES.get(diagnosis['gemini_label'], diagnosis['gemini_label'])} "
+                    f"({diagnosis['agreement']} with the trained model)"
+                )
+        else:
+            st.write("**AI vision:** not needed, because the trained model was sure.")
+            st.write(f"**Confidence:** {diagnosis['confidence']}")
 
 
 def show_source(card):
@@ -812,11 +820,8 @@ def show_result(diagnosis, image_bytes):
 
     # Case 4: confident match with a card
     st.subheader(card.name)
-    if diagnosis.get("decision") == "model":
-        st.caption(
-            f"Identified by the AgriLens trained model ({diagnosis['model_confidence']:.0%} sure), "
-            "with an AI vision second opinion."
-        )
+    if diagnosis.get("note"):
+        st.caption(diagnosis["note"])
     if card.verified:
         st.success("Verified guidance, written from the source listed below.")
     else:
